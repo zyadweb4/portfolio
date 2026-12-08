@@ -1118,3 +1118,24 @@ html:not(.motion) .sec-head .h2::after{content:"";display:block;height:3px;width
 .gh-feat{align-items:center;background:var(--glass)}
 .gh-feat .gh-shot{align-self:stretch;display:flex;align-items:center;justify-content:center;padding:22px;background:#070b1d}
 .gh-feat .gh-shot img{height:auto;border-radius:12px;border:1px solid var(--line);box-shadow:0 24px 60px -24px rgba(0,0,0,.8)}
+
+/* ---------- timeline media (AI illustrations) ---------- */
+.tl-media{margin:-20px -22px 10px;border-radius:var(--r-lg) var(--r-lg) 0 0;overflow:hidden;aspect-ratio:16/9;background:var(--bg-2);position:relative}
+.tl-media img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.02);transition:transform .8s cubic-bezier(.2,.8,.2,1),filter .5s}
+.tl-media::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(6,8,25,.55));pointer-events:none}
+.tl-item:hover .tl-media img{transform:scale(1.08);filter:saturate(1.15)}
+.tl-item.lead{border-color:rgba(245,158,11,.45);background:linear-gradient(180deg,rgba(245,158,11,.12),rgba(255,255,255,.03))}
+.tl-item.lead .tl-dot{border-color:#f59e0b}
+.tl-tag{align-self:flex-start;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;padding:3px 9px;border-radius:999px;background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.35)}
+.tl-bullets{margin:4px 0 0;padding-inline-start:18px;color:var(--ink-2);font-size:14px;line-height:1.75}
+.tl-bullets li::marker{color:#fcd34d}
+.about-media{margin:0 0 18px;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--line);aspect-ratio:16/8}
+.about-media img{width:100%;height:100%;object-fit:cover;display:block}
+/* ---------- PM track card + Claude card art ---------- */
+.k-pm{--k:#f59e0b}
+.tcard.tc-wide{grid-column:1/-1;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto;border-color:rgba(245,158,11,.4)}
+.tcard.tc-wide .tc-photo{aspect-ratio:auto;min-height:280px}
+.tcard.tc-wide .tc-body{align-self:center}
+@media (max-width:800px){.tcard.tc-wide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}.tcard.tc-wide .tc-photo{aspect-ratio:15/8;min-height:0}}
+.cert .thumb.claude .claude-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;z-index:0}
+.cert .thumb.claude b,.cert .thumb.claude>span{position:relative;z-index:1;text-shadow:0 2px 12px rgba(6,8,25,.8)}
