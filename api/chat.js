@@ -80,7 +80,7 @@ module.exports = async (req, res) => {
   for (const m of models) {
     try {
       const reply = await ask(m, key, contents);
-      if (reply) return res.status(200).json({ reply });
+      if (reply) return res.status(200).json({ reply, model: m, tried });
     } catch (e) {
       if (e.status === 401 || e.status === 403) return res.status(502).json({ error: 'upstream ' + e.status });
       tried.push(m + ':' + (e.status || 'net'));
