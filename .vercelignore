@@ -1,0 +1,6 @@
+assets/img/zyad-depth.png
+assets/img/zyad-cut-v1.png
+*.py
+.env*
+.vercel
+.gitignore

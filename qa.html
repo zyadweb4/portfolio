@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار الجودة | زياد محمد عبد الفتاح · QA Engineer</title>
+<meta name="description" content="مختبر جودة برمجيات ويب وموبايل: 174 عيبًا موثّقًا في 13 تقريرًا، وأداة QA Pro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Readex+Pro:wght@300;400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=7">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body data-track="qa" class="track-page">
+
+<!-- Loader -->
+<div id="loader">
+  <div class="ld-grid"></div>
+  <div class="ld-inner">
+    <div class="ld-coords"><span>E 590,700</span><span>N 2,981,800</span></div>
+    <div class="ld-name">QA</div>
+    <div class="ld-bar"><i></i></div>
+    <div class="ld-txt">جاري تحميل التضاريس… <b id="ldPct">0</b>%</div>
+  </div>
+</div>
+
+<!-- The 3D world: terrain, contours, survey points, project pins -->
+<canvas id="world"></canvas>
+<div id="pinLabels"></div>
+<div class="vignette"></div>
+
+<!-- HUD -->
+<div class="hud hud-tl"><span class="dot"></span> LIVE · WGS 84 / UTM 36N</div>
+<div class="hud hud-bl" id="hudCoords">E <b id="hE">590,700</b> · N <b id="hN">2,981,800</b> · Z <b id="hZ">0</b> m</div>
+<div class="hud hud-br"><span id="hudSection">TRACK / QA</span></div>
+<div class="progress"><i id="progBar"></i></div>
+
+<header class="nav">
+  <a href="index.html" class="brand">
+    <span class="brand-mark">Z</span>
+    <span><b>زياد عبد الفتاح</b><small>GIS · QA · WEB · PRODUCT</small></span>
+  </a>
+  <nav class="links">
+    <a href="index.html#geopilot">GeoPilot</a>
+    <a href="index.html#projects">المشاريع</a>
+    <div class="dd"><button>التخصصات ▾</button>
+      <div class="dd-menu">
+        <a href="gis.html">GIS والمساحة</a>
+        <a href="qa.html">اختبار الجودة</a>
+        <a href="web.html">تطوير الويب</a>
+        <a href="data.html">إدخال البيانات وSEO</a>
+      </div>
+    </div>
+    <a href="index.html#experience">الخبرة</a>
+    <a href="index.html#skills">المهارات</a>
+    <a href="index.html#certificates">الشهادات</a>
+    <a href="index.html#contact" class="nav-cta">تواصل</a>
+  </nav>
+  <button class="burger" id="burger" aria-label="القائمة"><i></i><i></i></button>
+</header>
+
+<main id="tMain"></main>
+
+<script type="module" src="track.js?v=7"></script>
+</body>
+</html>
