@@ -1,6 +1,6 @@
 // The talking guide: the hero portrait flies into a corner as you scroll, changes side per section,
 // shows the section word on its shoulder, and speaks a line for every section. Click it to chat.
-import { VOICES } from './voices.js?v=9';
+import { VOICES } from './voices.js?v=10';
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -19,7 +19,7 @@ const FALLBACK = [
 const localReply = q => (FALLBACK.find(([r]) => r.test(q)) || [0, 'أنا زياد: GIS Developer وQA Engineer ومدير منتج في GeoFusion. اسألني عن مشاريعي أو كلّمني على واتساب 01025370757.'])[1];
 
 export async function initGuide({ start, sections, page = 'home' } = {}) {
-  const LINES = await fetch('guide-lines.json?v=9').then(r => r.json()).catch(() => ({}));
+  const LINES = await fetch('guide-lines.json?v=10').then(r => r.json()).catch(() => ({}));
   const portrait = $('#portrait')?.getAttribute('src') || 'assets/img/zyad-cut.png?v=2';
 
   const g = document.createElement('div');
@@ -50,52 +50,102 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     <form><input maxlength="500" placeholder="اسأل زياد أي حاجة…" aria-label="سؤالك"><button type="submit">إرسال</button></form>`;
   document.body.appendChild(chat);
 
+  const gate = document.createElement('button');
+  gate.type = 'button'; gate.className = 'g-gate';
+  gate.innerHTML = '<span class="g-gate-ic">🔊</span><span><b>اسمع زياد بيعرّفك بنفسه</b><small>دوسة واحدة في أي حتة وهيبدأ يتكلم</small></span>';
+  document.body.appendChild(gate);
+  addEventListener('scroll', () => { if (scrollY > innerHeight * 1.4) gate.classList.remove('on'); }, { passive: true });
+
   const face = $('.g-face', g), word = $('.g-word', g), text = $('.g-text', g), bubble = $('.g-bubble', g);
   const muteBtn = $('.g-mute', g);
   let muted = localStorage.getItem('zyad-guide-mute') === '1';
   const paintMute = () => { muteBtn.textContent = muted ? '🔇' : '🔊'; g.classList.toggle('muted', muted); };
   paintMute();
 
-  /* ---------------- voice ---------------- */
-  let unlocked = false, audio = null, actx = null, analyser = null, talking = 0, fakeTalk = false, pendingId = null;
+  /* ---------------- voice and text, kept in step ---------------- */
+  let unlocked = false, audio = null, actx = null, analyser = null, talking = 0, fakeTalk = false;
   const said = new Set();
-  const voices = () => speechSynthesis?.getVoices?.() || [];
+  const voices = () => window.speechSynthesis?.getVoices?.() || [];
   const arVoice = () => { const v = voices(); return v.find(x => /ar[-_]EG/i.test(x.lang)) || v.find(x => /^ar/i.test(x.lang)); };
+  // the line on screen: how it is revealed ('type' | 'wait' | 'audio' | 'browser') and how far it got
+  const line = { id: null, say: '', mode: 'idle', n: 0, t0: 0, bound: false, done: true };
+  let typing = 0, hideT = 0, autoTried = false;
+  const hideBubble = () => {
+    if (bubble.matches(':hover') || !line.done) { hideT = setTimeout(hideBubble, 2500); return; }
+    bubble.classList.remove('on');
+  };
   const stop = () => { try { audio?.pause(); } catch {} try { speechSynthesis.cancel(); } catch {} fakeTalk = false; };
+  const finish = () => {
+    line.done = true; line.mode = 'idle'; line.n = line.say.length; fakeTalk = false;
+    clearTimeout(hideT); hideT = setTimeout(hideBubble, Math.max(4500, line.say.length * 40));
+  };
+  const typeOnly = () => { line.mode = 'type'; line.t0 = performance.now(); };
 
-  function speakBrowser(s) {
+  function speakBrowser() {
     const v = arVoice(); if (!v || !window.speechSynthesis) return false;
-    const u = new SpeechSynthesisUtterance(s); u.voice = v; u.lang = v.lang; u.rate = 1.02;
-    u.onstart = () => (fakeTalk = true); u.onend = u.onerror = () => (fakeTalk = false);
-    speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    const id = line.id, u = new SpeechSynthesisUtterance(line.say);
+    u.voice = v; u.lang = v.lang; u.rate = 1;
+    u.onstart = () => { if (line.id === id) { fakeTalk = true; line.mode = 'browser'; line.t0 = performance.now(); } };
+    u.onboundary = e => { if (line.id === id) { line.bound = true; line.n = Math.max(line.n, e.charIndex + (e.charLength || 1)); } };
+    // a refused voice ends at once without ever starting: treat that like an error
+    u.onend = () => { if (line.id !== id) return; if (fakeTalk) finish(); else u.onerror(); };
+    // voice refused or broke off: keep typing from where it stopped
+    u.onerror = () => { if (line.id === id && !line.done) { fakeTalk = false; line.mode = 'type'; line.t0 = performance.now() - text.textContent.length * 34; } };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    return true;
   }
-  async function speakId(id) {
-    const L = LINES[id]; if (!L || muted) return;
-    if (!unlocked) { pendingId = id; return; }
-    stop();
-    try {
-      audio = audio || new Audio();
-      audio.crossOrigin = 'anonymous';
-      audio.src = VOICES.has(id) ? 'assets/voice/' + id + '.wav' : 'api/tts?id=' + encodeURIComponent(id);
-      if (!actx && window.AudioContext) {
-        actx = new AudioContext(); analyser = actx.createAnalyser(); analyser.fftSize = 256;
-        actx.createMediaElementSource(audio).connect(analyser); analyser.connect(actx.destination);
-      }
-      actx?.resume();
-      await audio.play();
-    } catch { speakBrowser(L.say); }
+  async function speakAudio(id) {
+    audio = audio || new Audio();
+    audio.crossOrigin = 'anonymous'; audio.preload = 'auto';
+    if (!actx && window.AudioContext && navigator.userActivation?.hasBeenActive !== false) {
+      actx = new AudioContext(); analyser = actx.createAnalyser(); analyser.fftSize = 256;
+      actx.createMediaElementSource(audio).connect(analyser); analyser.connect(actx.destination);
+    }
+    actx?.resume();
+    audio.onplaying = () => { if (line.id === id) line.mode = 'audio'; };
+    audio.onended = () => { if (line.id === id) finish(); };
+    audio.src = VOICES.has(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent(id);
+    // a voice that has not started within 7 s is dropped for the browser voice
+    await Promise.race([audio.play(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 7000))]);
   }
+  async function say(id) {
+    const L = LINES[id]; if (!L) return;
+    stop(); ++typing;
+    Object.assign(line, { id, say: L.say, mode: 'wait', n: 0, bound: false, done: false });
+    text.textContent = ''; bubble.classList.add('on'); clearTimeout(hideT);
+    if (muted) return typeOnly();
+    // first line: try to speak straight away (browsers allow it for sites the visitor already trusts)
+    if (!unlocked) { if (autoTried) return typeOnly(); autoTried = true; }
+    try { await speakAudio(id); if (!unlocked) { unlocked = true; g.classList.add('unlocked'); gate.remove(); } }
+    catch {
+      if (line.id !== id || line.mode === 'audio') return;
+      try { audio.pause(); } catch {}
+      if (!unlocked) { typeOnly(); gate.classList.add('on'); return; }   // blocked: invite one tap
+      if (!speakBrowser()) typeOnly();
+    }
+  }
+  // reveal exactly as much text as has been spoken
+  function updateText() {
+    let n = line.n;
+    if (line.done) n = line.say.length;
+    else if (line.mode === 'type') n = reduced ? line.say.length : (performance.now() - line.t0) / 34;
+    else if (line.mode === 'audio' && audio?.duration > 0) n = line.say.length * Math.min(1, audio.currentTime / Math.max(0.3, audio.duration - 0.35));
+    else if (line.mode === 'browser' && !line.bound) n = (performance.now() - line.t0) / 1000 * 11; // voice without word timings
+    else if (line.mode === 'wait') n = 0;
+    n = Math.min(line.say.length, Math.floor(n));
+    if (line.mode === 'type' && n >= line.say.length && !line.done) finish();
+    if (n !== text.textContent.length) text.textContent = line.say.slice(0, n);
+  }
+
   const unlock = () => {
-    if (unlocked) return; unlocked = true; g.classList.add('unlocked');
-    if (pendingId) { const id = pendingId; pendingId = null; speakId(id); }
+    if (unlocked) return; unlocked = true; g.classList.add('unlocked'); gate.classList.remove('on'); setTimeout(() => gate.remove(), 400);
+    if (line.id && !muted) say(line.id);           // replay what is on screen, now with the voice
   };
   ['pointerdown', 'keydown', 'touchstart'].forEach(e => addEventListener(e, unlock, { once: true, passive: true }));
 
-  muteBtn.onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('zyad-guide-mute', muted ? '1' : '0'); paintMute(); if (muted) stop(); };
+  muteBtn.onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('zyad-guide-mute', muted ? '1' : '0'); paintMute(); if (muted) { stop(); finish(); } };
 
   /* ---------------- lines per section ---------------- */
-  let typing = 0, hideT = 0;
-  const hideBubble = () => { if (bubble.matches(':hover') || fakeTalk || (audio && !audio.paused)) { hideT = setTimeout(hideBubble, 2500); return; } bubble.classList.remove('on'); };
   face.addEventListener('mouseenter', () => { if (text.textContent) { bubble.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(hideBubble, 4000); } });
   function show(id, wordOverride) {
     const L = LINES[id]; if (!L) return;
@@ -103,16 +153,7 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     g.classList.toggle('side-l', L.side === 'l'); g.classList.toggle('side-r', L.side !== 'l');
     if (said.has(id)) return;
     said.add(id);
-    const t = ++typing; let i = 0; text.textContent = '';
-    bubble.classList.add('on');
-    clearTimeout(hideT);
-    const tick = () => {
-      if (t !== typing) return; text.textContent = L.say.slice(0, ++i);
-      if (i < L.say.length) setTimeout(tick, reduced ? 0 : 18);
-      else hideT = setTimeout(hideBubble, Math.max(7000, L.say.length * 85));
-    };
-    tick();
-    speakId(id);
+    say(id);
   }
 
   let current = null, settle = 0, lastShown = null;
@@ -156,14 +197,15 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     g.style.setProperty('--gs', cur.w.toFixed(1) + 'px');
     const hero = !!startRect && p < 0.02, docked = !startRect || p >= 0.995;
     g.classList.add('on');
-    g.classList.toggle('hero', hero);
+    g.classList.toggle('g-hero', hero);
     g.classList.toggle('docked', docked);
     document.body.classList.toggle('guide-flying', !!startRect && !hero);
 
     // section lines: wait until the loader is gone and the visitor rests on a section
     const want = (hero || docked) && performance.now() > readyAt ? sectionNow() : null;
     if (want !== current) { current = want; settle = performance.now(); }
-    else if (current && current !== lastShown && performance.now() - settle > 650) { lastShown = current; show(current); }
+    else if (current && current !== lastShown && performance.now() - settle > 650 && (line.done || said.has(current))) { lastShown = current; show(current); }
+    updateText();
     if (current === 'projects') {
       const live = document.querySelector('.card.live .cat'); if (live) word.textContent = live.textContent.trim();
     }
@@ -171,7 +213,7 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     // mouth: real loudness from the audio, or a gentle fake while the browser voice speaks
     let lvl = 0;
     if (analyser && audio && !audio.paused) { const a = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(a); lvl = a.slice(2, 40).reduce((s, v) => s + v, 0) / (38 * 255); }
-    else if (fakeTalk) lvl = 0.25 + 0.25 * Math.abs(Math.sin(performance.now() / 90));
+    else if (fakeTalk || (audio && !audio.paused && line.mode === 'audio')) lvl = 0.25 + 0.25 * Math.abs(Math.sin(performance.now() / 90));
     talking = lerp(talking, lvl, 0.35);
     g.style.setProperty('--talk', talking.toFixed(3)); document.documentElement.style.setProperty('--talk', talking.toFixed(3));
     g.classList.toggle('talking', talking > 0.04);
@@ -204,6 +246,6 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     reply = reply || localReply(q);
     wait.className = 'g-msg bot'; wait.textContent = reply; log.scrollTop = log.scrollHeight;
     history.push({ role: 'model', text: reply });
-    if (!muted && unlocked) { stop(); speakBrowser(reply); }
+    if (!muted && unlocked && line.done) { const v = arVoice(); if (v && /[\u0600-\u06FF]/.test(reply)) { const u = new SpeechSynthesisUtterance(reply); u.voice = v; u.lang = v.lang; u.onstart = () => (fakeTalk = true); u.onend = u.onerror = () => (fakeTalk = false); speechSynthesis.cancel(); speechSynthesis.speak(u); } }
   };
 }
