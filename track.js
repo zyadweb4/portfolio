@@ -121,7 +121,7 @@ function frame(now) {
 addEventListener('scroll', () => { $('#progBar').style.width = (scrollY / (document.documentElement.scrollHeight - innerHeight) * 100) + '%'; }, { passive: true });
 
 initNav(); initCounters(); initTilt(); initCursor();
-import('./guide.js?v=8').then(m => m.initGuide({ page: 'track', start: '.t-portrait img', sections: [['t-' + document.body.dataset.track, '.t-hero'], ['t-projects', '#work']] }));
+import('./guide.js?v=9').then(m => m.initGuide({ page: 'track', start: '.t-portrait img', sections: [['t-' + document.body.dataset.track, '.t-hero'], ['t-projects', '#work']] }));
 initReveal('.sec-head, .t-grid, .wins, .flow, .bugs, .caps, .t-ring, #tGrid, .t-nav');
 const img = $('#portrait');
 hideLoader(img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; }));
