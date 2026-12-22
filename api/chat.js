@@ -31,7 +31,7 @@ async function ask(model, key, contents) {
       generationConfig: { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
     }),
   });
-  if (!r.ok) { const e = new Error('gemini ' + r.status); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error('gemini ' + r.status + ' ' + (await r.text()).slice(0, 300)); e.status = r.status; console.error(model, e.message); throw e; }
   const j = await r.json();
   return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
 }
@@ -53,14 +53,16 @@ module.exports = async (req, res) => {
   if (!contents.length || contents[contents.length - 1].role !== 'user') return res.status(400).json({ error: 'empty' });
 
   const models = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].filter(Boolean);
+  const tried = [];
   for (const m of models) {
     try {
       const reply = await ask(m, key, contents);
       if (reply) return res.status(200).json({ reply });
     } catch (e) {
       if (e.status === 401 || e.status === 403) return res.status(502).json({ error: 'upstream ' + e.status });
+      tried.push(m + ':' + (e.status || 'net'));
       // 404/400: model name not served, 429/5xx: busy — try the next model
     }
   }
-  return res.status(502).json({ error: 'no model' });
+  return res.status(502).json({ error: 'no model', tried });
 };
