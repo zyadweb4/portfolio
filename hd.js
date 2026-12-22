@@ -1,2 +1,2 @@
 // generated: images that have a sharp upscaled copy in assets/hd/
-export const HD = new Set(["full/qa-erp-1", "img/gh-gis-survey-toolkit", "img/gis-digitaltwin-1", "img/gis-hydro-detail", "img/gis-topographic", "img/gis-utility-network", "img/proj-geopilot"]);
+export const HD = new Set(["full/qa-erp-1", "img/cover-qa", "img/gh-gis-survey-toolkit", "img/gh-qa-automation-playwright", "img/gis-digitaltwin-1", "img/gis-hydro-detail", "img/gis-network-service", "img/gis-spatial-analysis", "img/gis-topographic", "img/gis-utility-network", "img/proj-geopilot", "img/qa-erp-1", "img/qa-mazayada-1", "img/to-ankh-design", "img/to-marina-aerial", "img/to-residential-2", "img/to-sewer-profile-1", "img/to-smartcity-3d"]);
