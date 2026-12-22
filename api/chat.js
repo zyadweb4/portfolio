@@ -28,7 +28,7 @@ async function ask(model, key, contents) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents,
-      generationConfig: { temperature: 0.7, maxOutputTokens: 400 },
+      generationConfig: { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
     }),
   });
   if (!r.ok) { const e = new Error('gemini ' + r.status); e.status = r.status; throw e; }
@@ -52,13 +52,14 @@ module.exports = async (req, res) => {
     .map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text.slice(0, 600) }] }));
   if (!contents.length || contents[contents.length - 1].role !== 'user') return res.status(400).json({ error: 'empty' });
 
-  const models = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-flash-latest'].filter(Boolean);
+  const models = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].filter(Boolean);
   for (const m of models) {
     try {
       const reply = await ask(m, key, contents);
       if (reply) return res.status(200).json({ reply });
     } catch (e) {
-      if (e.status && e.status !== 404 && e.status !== 400) return res.status(502).json({ error: 'upstream ' + e.status });
+      if (e.status === 401 || e.status === 403) return res.status(502).json({ error: 'upstream ' + e.status });
+      // 404/400: model name not served, 429/5xx: busy — try the next model
     }
   }
   return res.status(502).json({ error: 'no model' });
