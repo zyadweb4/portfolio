@@ -21,16 +21,39 @@ const limited = ip => {
   return h.length > 12;
 };
 
-async function ask(model, key, contents) {
+// Ask Google which text models this key can use, newest Flash first (model names get retired over time).
+let modelCache = null;
+async function availableModels(key) {
+  if (modelCache && Date.now() - modelCache.at < 6 * 3600e3) return modelCache.list;
+  let names = [];
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    names = (j.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => m.name.replace('models/', ''))
+      .filter(n => /^gemini-.*flash/.test(n) && !/tts|image|live|audio|exp|preview-\d\d-\d\d/.test(n));
+  } catch {}
+  const ver = n => +((/gemini-(\d+(?:\.\d+)?)/.exec(n) || [])[1] || 0);
+  const lite = n => /lite/.test(n) ? 1 : 0;
+  names.sort((a, b) => (a === 'gemini-flash-latest' ? -1 : b === 'gemini-flash-latest' ? 1 : 0) || lite(a) - lite(b) || ver(b) - ver(a) || a.length - b.length);
+  const list = [...new Set([process.env.GEMINI_MODEL, ...names.slice(0, 4), 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean))];
+  modelCache = { at: Date.now(), list };
+  return list;
+}
+
+async function ask(model, key, contents, noThinkCfg) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    signal: AbortSignal.timeout(20000),
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents,
-      generationConfig: { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
+      generationConfig: noThinkCfg ? { temperature: 0.7, maxOutputTokens: 2048 } : { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
     }),
   });
+  if (r.status === 400 && !noThinkCfg) return ask(model, key, contents, true);
   if (!r.ok) { const e = new Error('gemini ' + r.status + ' ' + (await r.text()).slice(0, 300)); e.status = r.status; console.error(model, e.message); throw e; }
   const j = await r.json();
   return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
@@ -52,7 +75,7 @@ module.exports = async (req, res) => {
     .map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text.slice(0, 600) }] }));
   if (!contents.length || contents[contents.length - 1].role !== 'user') return res.status(400).json({ error: 'empty' });
 
-  const models = [process.env.GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].filter(Boolean);
+  const models = await availableModels(key);
   const tried = [];
   for (const m of models) {
     try {
