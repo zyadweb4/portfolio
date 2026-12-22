@@ -18,7 +18,7 @@ const FALLBACK = [
 const localReply = q => (FALLBACK.find(([r]) => r.test(q)) || [0, 'أنا زياد: GIS Developer وQA Engineer ومدير منتج في GeoFusion. اسألني عن مشاريعي أو كلّمني على واتساب 01025370757.'])[1];
 
 export async function initGuide({ start, sections, page = 'home' } = {}) {
-  const LINES = await fetch('guide-lines.json?v=8').then(r => r.json()).catch(() => ({}));
+  const LINES = await fetch('guide-lines.json?v=9').then(r => r.json()).catch(() => ({}));
   const portrait = $('#portrait')?.getAttribute('src') || 'assets/img/zyad-cut.png?v=2';
 
   const g = document.createElement('div');
