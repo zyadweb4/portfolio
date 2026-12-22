@@ -22,6 +22,7 @@ module.exports = async (req, res) => {
   if (!key) { res.setHeader('cache-control', 'no-store'); return res.status(503).json({ error: 'no-key' }); }
 
   const models = [process.env.GEMINI_TTS_MODEL, 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'].filter(Boolean);
+  const tried = [];
   for (const model of models) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
@@ -31,15 +32,15 @@ module.exports = async (req, res) => {
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } },
       }),
     }).catch(() => null);
-    if (!r || !r.ok) continue;
+    if (!r || !r.ok) { tried.push(model + ':' + (r ? r.status : 'net')); continue; }
     const j = await r.json();
     const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
-    if (!part) continue;
+    if (!part) { tried.push(model + ':' + (j.candidates?.[0]?.finishReason || 'no-audio')); continue; }
     const rate = +(/rate=(\d+)/.exec(part.inlineData.mimeType || '')?.[1] || 24000);
     res.setHeader('content-type', 'audio/wav');
     res.setHeader('cache-control', 'public, max-age=86400, s-maxage=31536000, immutable');
     return res.status(200).send(wav(Buffer.from(part.inlineData.data, 'base64'), rate));
   }
   res.setHeader('cache-control', 'no-store');
-  return res.status(502).json({ error: 'tts unavailable' });
+  return res.status(502).json({ error: 'tts unavailable', tried });
 };
