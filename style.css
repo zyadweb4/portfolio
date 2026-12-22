@@ -468,3 +468,71 @@ footer{margin-top:40px;font-size:12px;color:var(--mute)}
   .step{height:170px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* ================= talking guide ================= */
+.guide{position:fixed;left:0;top:0;z-index:60;width:var(--gs,176px);height:var(--gs,176px);transform:translate3d(var(--gx,0),var(--gy,0),0);opacity:0;transition:opacity .5s;pointer-events:none;direction:rtl}
+.guide.on{opacity:1}
+.g-face{position:absolute;inset:0;border:0;padding:0;background:none;cursor:pointer;pointer-events:auto;border-radius:50% 50% 46% 46%}
+.g-face::before{content:"";position:absolute;left:6%;right:6%;bottom:0;height:78%;border-radius:50%;background:radial-gradient(circle at 50% 40%,#fff 0,rgba(var(--oRGB,255,122,46),.18) 62%,rgba(var(--oRGB,255,122,46),.34) 100%);box-shadow:0 18px 40px -12px rgba(22,19,15,.35),inset 0 0 0 2px rgba(var(--oRGB,255,122,46),.55);transition:opacity .4s}
+.g-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 10px 18px rgba(22,19,15,.25));-webkit-mask-image:radial-gradient(120% 92% at 50% 8%,#000 70%,transparent 72%);mask-image:radial-gradient(120% 92% at 50% 8%,#000 70%,transparent 72%);transform-origin:50% 100%;transform:translateY(calc(var(--talk,0) * -4%)) scale(calc(1 + var(--talk,0) * .035));transition:transform .08s linear}
+.g-ring{position:absolute;left:6%;right:6%;bottom:0;height:78%;border-radius:50%;border:2px solid var(--o);opacity:0;pointer-events:none}
+.guide.talking .g-ring{animation:gRing 1.4s ease-out infinite}.guide.talking .g-ring2{animation-delay:.7s}
+@keyframes gRing{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+.g-wave{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);display:flex;gap:3px;align-items:flex-end;height:18px;opacity:0;transition:opacity .3s}
+.guide.talking .g-wave{opacity:1}
+.g-wave i{width:4px;border-radius:2px;background:var(--o);height:calc(4px + var(--talk,0) * 30px);animation:gBar .5s ease-in-out infinite alternate}
+.g-wave i:nth-child(2){animation-delay:.1s}.g-wave i:nth-child(3){animation-delay:.2s}.g-wave i:nth-child(4){animation-delay:.3s}.g-wave i:nth-child(5){animation-delay:.4s}
+@keyframes gBar{to{transform:scaleY(.45)}}
+.guide:not(.docked) .g-face{animation:none}
+.guide.docked .g-face{animation:gFloat 5s ease-in-out infinite}
+@keyframes gFloat{50%{translate:0 -6px}}
+/* big word on the other shoulder, half behind the portrait */
+.g-word{position:absolute;bottom:14%;font-family:Anton,Impact,sans-serif;font-size:calc(var(--gs,176px) * .46);line-height:.85;letter-spacing:.01em;color:var(--o);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .4s,transform .5s;text-shadow:0 2px 0 #fff}
+.guide.docked .g-word{opacity:1}
+.guide.side-r .g-word{right:72%}.guide.side-l .g-word{left:72%}
+/* speech bubble */
+.g-bubble{position:absolute;bottom:calc(100% + 6px);width:min(320px,78vw);padding:14px 16px 12px;background:#fff;color:var(--ink,#16130f);border:1px solid #ECE6DE;border-radius:18px;box-shadow:0 22px 50px -18px rgba(22,19,15,.35);font:500 14.5px/1.75 "Readex Pro","IBM Plex Sans Arabic",sans-serif;opacity:0;transform:translateY(8px) scale(.96);transition:opacity .35s,transform .35s;pointer-events:none}
+.g-bubble.on{opacity:1;transform:none;pointer-events:auto}
+.g-bubble::after{content:"";position:absolute;top:100%;width:14px;height:14px;background:#fff;border:1px solid #ECE6DE;border-top:0;border-left:0;transform:translateY(-7px) rotate(45deg)}
+.guide.side-r .g-bubble{right:0}.guide.side-r .g-bubble::after{right:26%}
+.guide.side-l .g-bubble{left:0}.guide.side-l .g-bubble::after{left:26%}
+.guide.hero .g-bubble{bottom:auto;top:14%;left:78%;right:auto}
+.guide.hero .g-bubble::after{top:28px;left:-7px;right:auto;transform:rotate(135deg)}
+.guide.hero .g-face{pointer-events:none}
+.guide.hero .g-face>*,.guide.hero .g-face::before{opacity:0}
+.g-text{margin:0 0 8px;min-height:1.75em}
+.g-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.g-btn{border:1px solid #E2DAD0;background:#fff;border-radius:999px;padding:5px 12px;font:600 13px "Readex Pro",sans-serif;cursor:pointer;color:inherit}
+.g-ask{background:var(--o);border-color:var(--o);color:#fff}
+.g-btn:hover{border-color:var(--o)}
+.g-hint{font-size:12px;color:#7A7066;animation:gHint 1.6s ease-in-out infinite}
+.guide.unlocked .g-hint,.guide.muted .g-hint{display:none}
+@keyframes gHint{50%{opacity:.45}}
+body.guide-flying #pWrap{opacity:0!important}
+.portrait{filter:drop-shadow(0 0 calc(var(--talk,0) * 40px) rgba(var(--oRGB,255,122,46),.7))}
+/* chat */
+.g-chat{position:fixed;z-index:70;right:22px;bottom:22px;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100vh - 44px));display:flex;flex-direction:column;background:#fff;border:1px solid #ECE6DE;border-radius:22px;box-shadow:0 40px 90px -30px rgba(22,19,15,.45);direction:rtl;font-family:"Readex Pro","IBM Plex Sans Arabic",sans-serif;opacity:0;transform:translateY(18px) scale(.97);transition:opacity .25s,transform .25s;overflow:hidden}
+.g-chat.open{opacity:1;transform:none}
+.g-chat header{display:flex;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid #F1ECE6;background:linear-gradient(180deg,rgba(var(--oRGB,255,122,46),.10),#fff)}
+.g-chat header img{width:44px;height:44px;object-fit:cover;object-position:top;border-radius:50%;background:rgba(var(--oRGB,255,122,46),.18);border:2px solid var(--o)}
+.g-chat header div{flex:1;display:flex;flex-direction:column}.g-chat header b{font-size:15px}.g-chat header small{font-size:11.5px;color:#7A7066}
+.g-x{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:#7A7066}
+.g-log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.g-msg{max-width:86%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.7;white-space:pre-wrap}
+.g-msg.bot{align-self:flex-start;background:#F7F3EE;border-bottom-right-radius:4px}
+.g-msg.me{align-self:flex-end;background:var(--o);color:#fff;border-bottom-left-radius:4px}
+.g-msg.typing{animation:gHint 1s infinite}
+.g-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
+.g-chips button{border:1px solid #E2DAD0;background:#fff;border-radius:999px;padding:5px 10px;font:500 12px "Readex Pro",sans-serif;cursor:pointer}
+.g-chips button:hover{border-color:var(--o);color:var(--oD)}
+.g-chat form{display:flex;gap:8px;padding:12px;border-top:1px solid #F1ECE6}
+.g-chat input{flex:1;border:1px solid #E2DAD0;border-radius:999px;padding:10px 14px;font:inherit;font-size:14px;outline:none}
+.g-chat input:focus{border-color:var(--o)}
+.g-chat form button{border:0;background:var(--o);color:#fff;border-radius:999px;padding:0 16px;font:600 14px inherit;cursor:pointer}
+@media (max-width:860px){
+  .g-bubble{width:min(270px,72vw);font-size:13.5px}
+  .guide.hero .g-bubble{top:auto;bottom:8%;left:50%;transform:translateX(-50%)}
+  .guide.hero .g-bubble::after{display:none}
+  .g-chat{right:12px;bottom:12px}
+}
+@media (prefers-reduced-motion:reduce){.guide.docked .g-face,.g-wave i,.g-ring{animation:none!important}}

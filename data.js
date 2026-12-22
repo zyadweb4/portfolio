@@ -1,3 +1,4 @@
+import { HD } from './hd.js?v=8';
 // All portfolio content in one place. Pages read from here.
 
 export const LOCS = {
@@ -61,8 +62,9 @@ export const PROJECTS = [
   { id: 'n8n', track: 'web', c: 'Web', tag: 'AUTOMATION · AI', t: 'n8n-job-hunter', img: 'gh-n8n-job-hunter', d: 'سير عمل n8n من 34 عقدة يجمع وظائف عن بُعد من ستة مصادر، ويقيّم كل وظيفة ويكتب خطاب تقديم بالذكاء الاصطناعي، ويحفظها في Google Sheets ويرسل ملخصًا يوميًا على Gmail.', tools: 'n8n · JavaScript · AI', link: 'https://github.com/zyadweb4/n8n-job-hunter', home: 1 },
 ];
 
-export const sheetUrl = (p, name) => (p.sheetDir === 'img' ? 'assets/img/' : 'assets/full/') + name + '.webp';
-export const thumbUrl = p => 'assets/img/' + p.img + '.webp';
+const pick = (dir, name) => (HD.has(dir + '/' + name) ? 'assets/hd/' : 'assets/') + dir + '/' + name + '.webp';
+export const sheetUrl = (p, name) => pick(p.sheetDir === 'img' ? 'img' : 'full', name);
+export const thumbUrl = p => pick('img', p.img);
 
 export const CERTS = [
   { img: 'cert-esri-sds-mooc', t: 'Spatial Data Science: The New Frontier in Analytics', s: 'Esri · MOOC · 6 أسابيع · نوفمبر 2026', n: 1 },

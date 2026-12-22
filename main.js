@@ -1,6 +1,6 @@
-import { createWorld } from './world.js?v=7';
-import { LOCS, PROJECTS, CERTS, SKILLS, TRACKS, TRACK_ORDER, CV, sheetUrl, thumbUrl } from './data.js?v=7';
-import { $, $$, lerp, clamp, ease, isMobile, reduced, mouse, openModal, makeRing, updateRings, initCounters, initReveal, initTilt, initCursor, updateCursor, initNav, typewriter, hideLoader } from './ui.js?v=7';
+import { createWorld } from './world.js?v=8';
+import { LOCS, PROJECTS, CERTS, SKILLS, TRACKS, TRACK_ORDER, CV, sheetUrl, thumbUrl } from './data.js?v=8';
+import { $, $$, lerp, clamp, ease, isMobile, reduced, mouse, openModal, makeRing, updateRings, initCounters, initReveal, initTilt, initCursor, updateCursor, initNav, typewriter, hideLoader } from './ui.js?v=8';
 
 /* ================================================================
    FOCUS — a pinned link per job type: index.html?focus=gis | qa | web | data
@@ -352,6 +352,7 @@ setInterval(() => {
 }, 150);
 
 initNav(); initCounters(); initTilt(); initCursor();
+import('./guide.js?v=8').then(m => m.initGuide({ page: 'home', start: '#pWrap', sections: ['home','geopilot','projects','about','tracks','experience','skills','certificates','contact'].map(id => [id, '#' + id]) }));
 initReveal('.sec-head, .gp-grid, .gp-stats, .about-grid, .track-card, .tl-item, .skills-wrap, .contact-card, .ring3d, .cert-card');
 const img = $('#portrait');
 hideLoader(img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; }));

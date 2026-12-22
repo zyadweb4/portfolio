@@ -1,7 +1,7 @@
 // One script renders all four track pages; the page says which with <body data-track="gis|qa|web|data">.
-import { createWorld } from './world.js?v=7';
-import { PROJECTS, TRACKS, TRACK_ORDER, sheetUrl, thumbUrl } from './data.js?v=7';
-import { $, $$, clamp, isMobile, openModal, makeRing, updateRings, initCounters, initReveal, initTilt, initCursor, updateCursor, initNav, hideLoader } from './ui.js?v=7';
+import { createWorld } from './world.js?v=8';
+import { PROJECTS, TRACKS, TRACK_ORDER, sheetUrl, thumbUrl } from './data.js?v=8';
+import { $, $$, clamp, isMobile, openModal, makeRing, updateRings, initCounters, initReveal, initTilt, initCursor, updateCursor, initNav, hideLoader } from './ui.js?v=8';
 
 const key = document.body.dataset.track;
 const T = TRACKS[key];
@@ -121,6 +121,7 @@ function frame(now) {
 addEventListener('scroll', () => { $('#progBar').style.width = (scrollY / (document.documentElement.scrollHeight - innerHeight) * 100) + '%'; }, { passive: true });
 
 initNav(); initCounters(); initTilt(); initCursor();
+import('./guide.js?v=8').then(m => m.initGuide({ page: 'track', start: '.t-portrait img', sections: [['t-' + document.body.dataset.track, '.t-hero'], ['t-projects', '#work']] }));
 initReveal('.sec-head, .t-grid, .wins, .flow, .bugs, .caps, .t-ring, #tGrid, .t-nav');
 const img = $('#portrait');
 hideLoader(img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; }));
