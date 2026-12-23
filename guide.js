@@ -50,11 +50,21 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     <form><input maxlength="500" placeholder="اسأل زياد أي حاجة…" aria-label="سؤالك"><button type="submit">إرسال</button></form>`;
   document.body.appendChild(chat);
 
-  const gate = document.createElement('button');
-  gate.type = 'button'; gate.className = 'g-gate';
-  gate.innerHTML = '<span class="g-gate-ic">🔊</span><span><b>اسمع زياد بيعرّفك بنفسه</b><small>دوسة واحدة في أي حتة وهيبدأ يتكلم</small></span>';
+  // Browsers never let a site start sound by itself on a first visit (and a scroll doesn't count as a tap),
+  // so when the voice is blocked the visitor gets one big "enter with sound" screen: one tap, and the
+  // guide talks for the rest of the visit. On sites the browser already trusts, the voice just starts.
+  const gate = document.createElement('div');
+  gate.className = 'g-gate'; gate.setAttribute('role', 'dialog'); gate.setAttribute('aria-label', 'ادخل بالصوت');
+  gate.innerHTML = `<div class="g-gate-card">
+      <img src="${portrait}" alt="" draggable="false">
+      <b>أهلًا، أنا زياد</b>
+      <small>هفرّجك على شغلي بصوتي وإنت نازل في الصفحة</small>
+      <button type="button" class="g-gate-go"><span class="g-gate-ic">🔊</span>ادخل واسمعني</button>
+      <button type="button" class="g-gate-quiet">كمّل من غير صوت</button>
+    </div>`;
   document.body.appendChild(gate);
-  addEventListener('scroll', () => { if (scrollY > innerHeight * 1.4) gate.classList.remove('on'); }, { passive: true });
+  const openGate = () => { gate.classList.add('on'); document.documentElement.classList.add('g-hold'); };
+  const closeGate = () => { gate.classList.remove('on'); document.documentElement.classList.remove('g-hold'); setTimeout(() => gate.remove(), 450); };
 
   const face = $('.g-face', g), word = $('.g-word', g), text = $('.g-text', g), bubble = $('.g-bubble', g);
   const muteBtn = $('.g-mute', g);
@@ -82,9 +92,9 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     if (line.id && !line.chat && heard() > 0.6) said.add(line.id);
     try { audio?.pause(); } catch {}
   };
-  const finish = () => {
+  const finish = voiced => {
     clearTimeout(waitT);
-    if (line.id && !line.chat) said.add(line.id);
+    if (voiced && line.id && !line.chat) said.add(line.id);   // a line only typed (no voice) can still be spoken later
     line.done = true; line.mode = 'idle'; line.n = line.say.length;
     clearTimeout(hideT); hideT = setTimeout(hideBubble, Math.max(4500, line.say.length * 40));
   };
@@ -99,11 +109,19 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     }
     actx?.resume();
   }
+  const ready = new Map();   // id -> blob: URL of a voice file already downloaded
+  async function preload(order) {
+    for (const id of order) {
+      if (!VOICES.has(id) || ready.has(id)) continue;
+      try { const b = await fetch('assets/voice/' + id + '.mp3').then(r => r.ok ? r.blob() : Promise.reject()); ready.set(id, URL.createObjectURL(b)); } catch {}
+    }
+  }
+  const voiceSrc = id => ready.get(id) || (VOICES.has(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent(id));
   // play src as the line `key`; resolves once it is playing, rejects if blocked or broken
   function playVoice(key, src, slowMs) {
     ensureAudio();
     audio.onplaying = () => { if (line.id === key) { clearTimeout(waitT); line.mode = 'audio'; } };
-    audio.onended = () => { if (line.id === key) finish(); };
+    audio.onended = () => { if (line.id === key) finish(true); };
     audio.onerror = () => { if (line.id === key && !line.done) typeOnly(); };
     audio.src = src;
     // still loading after slowMs: show the words meanwhile, the voice is dropped for this line
@@ -120,11 +138,10 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     if (muted) return typeOnly();
     // first line: try to speak straight away (browsers allow it for sites the visitor already trusts)
     if (!unlocked) { if (autoTried) return typeOnly(); autoTried = true; }
-    const src = VOICES.has(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent(id);
-    try { await playVoice(id, src, VOICES.has(id) ? 6000 : 15000); if (!unlocked) { unlocked = true; g.classList.add('unlocked'); gate.remove(); } }
+    try { await playVoice(id, voiceSrc(id), VOICES.has(id) ? 12000 : 20000); if (!unlocked) { unlocked = true; g.classList.add('unlocked'); gate.remove(); } }
     catch (e) {
       if (line.id !== id || line.mode === 'audio' || e?.name === 'AbortError') return;   // AbortError: a newer line took over
-      if (!unlocked) { typeOnly(); gate.classList.add('on'); return; }   // blocked: invite one tap
+      if (!unlocked) { typeOnly(); openGate(); return; }   // blocked: one tap to enter with sound
       typeOnly();
     }
   }
@@ -151,12 +168,17 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   }
 
   const unlock = () => {
-    if (unlocked) return; unlocked = true; g.classList.add('unlocked'); gate.classList.remove('on'); setTimeout(() => gate.remove(), 400);
-    if (line.id && !muted) say(line.id);           // replay what is on screen, now with the voice
+    if (unlocked) return; unlocked = true; g.classList.add('unlocked'); closeGate();
+    ensureAudio();
+    const now = sectionNow();
+    if (now && LINES[now] && !muted) { lastShown = now; current = now; show(now); }   // speak the section you are on now
   };
+  $('.g-gate-quiet', gate).addEventListener('pointerdown', e => {
+    e.stopPropagation(); muted = true; localStorage.setItem('zyad-guide-mute', '1'); paintMute(); unlocked = true; closeGate(); stop(); finish();
+  });
   ['pointerdown', 'keydown', 'touchstart'].forEach(e => addEventListener(e, unlock, { once: true, passive: true }));
 
-  muteBtn.onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('zyad-guide-mute', muted ? '1' : '0'); paintMute(); if (muted) { stop(); finish(); } };
+  muteBtn.onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('zyad-guide-mute', muted ? '1' : '0'); paintMute(); if (muted) { stop(); finish(); } else { unlocked = true; const now = sectionNow(); if (now) { lastShown = current = now; said.delete(now); show(now); } } };
 
   /* ---------------- lines per section ---------------- */
   face.addEventListener('mouseenter', () => { if (text.textContent) { bubble.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(hideBubble, 4000); } });
@@ -171,6 +193,8 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   let current = null, settle = 0, lastShown = null;
   const readyAt = performance.now() + 1500;
   const secEls = (sections || []).map(([id, el]) => [id, typeof el === 'string' ? $(el) : el]).filter(([, el]) => el);
+  // download every recorded line in the order you'll meet them, so none has to load when you get there
+  setTimeout(() => preload(secEls.map(([id]) => id)), 1200);
   function sectionNow() {
     const mid = innerHeight * 0.45; let best = secEls[0]?.[0];
     for (const [id, el] of secEls) { const r = el.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid * 0.4) best = id; }
