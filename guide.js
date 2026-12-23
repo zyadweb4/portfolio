@@ -24,7 +24,8 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   // recording yet, so they are spoken by the same Gemini voice (api/tts) or typed silently
   const EN = window.LANG === 'en', tr = s => (window.T ? window.T(s) : s);
   if (EN) for (const k of Object.keys(LINES)) if (LINES['en-' + k]) LINES[k] = LINES['en-' + k];
-  const recorded = id => !EN && VOICES.has(id);
+  const vid = id => (EN ? 'en-' : '') + id;                 // file / line id of a section in this language
+  const recorded = id => VOICES.has(vid(id));                // a recorded voice file exists (Arabic, or English en-*.mp3)
   const portrait = $('#portrait')?.getAttribute('src') || 'assets/img/zyad-cut.png?v=2';
 
   const g = document.createElement('div');
@@ -118,10 +119,10 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   async function preload(order) {
     for (const id of order) {
       if (!recorded(id) || ready.has(id)) continue;
-      try { const b = await fetch('assets/voice/' + id + '.mp3').then(r => r.ok ? r.blob() : Promise.reject()); ready.set(id, URL.createObjectURL(b)); } catch {}
+      try { const b = await fetch('assets/voice/' + vid(id) + '.mp3').then(r => r.ok ? r.blob() : Promise.reject()); ready.set(id, URL.createObjectURL(b)); } catch {}
     }
   }
-  const voiceSrc = id => ready.get(id) || (recorded(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent((EN ? 'en-' : '') + id));
+  const voiceSrc = id => ready.get(id) || (recorded(id) ? 'assets/voice/' + vid(id) + '.mp3' : 'api/tts?id=' + encodeURIComponent(vid(id)));
   // play src as the line `key`; resolves once it is playing, rejects if blocked or broken
   function playVoice(key, src, slowMs) {
     ensureAudio();
