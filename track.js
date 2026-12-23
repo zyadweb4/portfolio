@@ -31,7 +31,7 @@ let html = `
     <div class="pinlink">لينك التقديم على وظائف ${T.short}: <code>${pinUrl}</code><button type="button" id="copyPin">انسخ</button></div>
     <div class="t-stats">${T.stats.map(s => `<div class="glass"><b>${num(s[0])}</b><small>${s[1]}</small></div>`).join('')}</div>
   </div>
-  <div class="t-portrait"><div class="t-big">${T.short}</div><img src="assets/img/zyad-cut.png?v=2" alt="زياد محمد عبد الفتاح" id="portrait"></div>
+  <div class="t-portrait"><div class="t-big">${T.short}</div><img src="assets/img/zyad-cut.png?v=3" alt="زياد محمد عبد الفتاح" id="portrait"></div>
 </section>
 
 <section class="sec">

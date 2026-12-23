@@ -26,7 +26,7 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   if (EN) for (const k of Object.keys(LINES)) if (LINES['en-' + k]) LINES[k] = LINES['en-' + k];
   const vid = id => (EN ? 'en-' : '') + id;                 // file / line id of a section in this language
   const recorded = id => VOICES.has(vid(id));                // a recorded voice file exists (Arabic, or English en-*.mp3)
-  const portrait = $('#portrait')?.getAttribute('src') || 'assets/img/zyad-cut.png?v=2';
+  const portrait = $('#portrait')?.getAttribute('src') || 'assets/img/zyad-cut.png?v=3';
 
   const g = document.createElement('div');
   g.className = 'guide side-r';
