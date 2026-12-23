@@ -19,7 +19,12 @@ const FALLBACK = [
 const localReply = q => (FALLBACK.find(([r]) => r.test(q)) || [0, 'أنا زياد: GIS Developer وQA Engineer ومدير منتج في GeoFusion. اسألني عن مشاريعي أو كلّمني على واتساب 01025370757.'])[1];
 
 export async function initGuide({ start, sections, page = 'home' } = {}) {
-  const LINES = await fetch('guide-lines.json?v=10').then(r => r.json()).catch(() => ({}));
+  const LINES = await fetch('guide-lines.json?v=11').then(r => r.json()).catch(() => ({}));
+  // English site: the English lines (ids "en-...") take the place of the Arabic ones; they have no
+  // recording yet, so they are spoken by the same Gemini voice (api/tts) or typed silently
+  const EN = window.LANG === 'en', tr = s => (window.T ? window.T(s) : s);
+  if (EN) for (const k of Object.keys(LINES)) if (LINES['en-' + k]) LINES[k] = LINES['en-' + k];
+  const recorded = id => !EN && VOICES.has(id);
   const portrait = $('#portrait')?.getAttribute('src') || 'assets/img/zyad-cut.png?v=2';
 
   const g = document.createElement('div');
@@ -112,11 +117,11 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   const ready = new Map();   // id -> blob: URL of a voice file already downloaded
   async function preload(order) {
     for (const id of order) {
-      if (!VOICES.has(id) || ready.has(id)) continue;
+      if (!recorded(id) || ready.has(id)) continue;
       try { const b = await fetch('assets/voice/' + id + '.mp3').then(r => r.ok ? r.blob() : Promise.reject()); ready.set(id, URL.createObjectURL(b)); } catch {}
     }
   }
-  const voiceSrc = id => ready.get(id) || (VOICES.has(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent(id));
+  const voiceSrc = id => ready.get(id) || (recorded(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent((EN ? 'en-' : '') + id));
   // play src as the line `key`; resolves once it is playing, rejects if blocked or broken
   function playVoice(key, src, slowMs) {
     ensureAudio();
@@ -138,7 +143,7 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     if (muted) return typeOnly();
     // first line: try to speak straight away (browsers allow it for sites the visitor already trusts)
     if (!unlocked) { if (autoTried) return typeOnly(); autoTried = true; }
-    try { await playVoice(id, voiceSrc(id), VOICES.has(id) ? 12000 : 20000); if (!unlocked) { unlocked = true; g.classList.add('unlocked'); gate.remove(); } }
+    try { await playVoice(id, voiceSrc(id), recorded(id) ? 12000 : 20000); if (!unlocked) { unlocked = true; g.classList.add('unlocked'); gate.remove(); } }
     catch (e) {
       if (line.id !== id || line.mode === 'audio' || e?.name === 'AbortError') return;   // AbortError: a newer line took over
       if (!unlocked) { typeOnly(); openGate(); return; }   // blocked: one tap to enter with sound
@@ -264,7 +269,7 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   const log = $('.g-log', chat), form = $('form', chat), input = $('input', chat);
   const history = [];
   const add = (who, s) => { const d = document.createElement('div'); d.className = 'g-msg ' + who; d.textContent = s; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
-  const open = () => { chat.hidden = false; requestAnimationFrame(() => chat.classList.add('open')); if (!log.children.length) add('bot', 'أهلًا! أنا زياد. اسألني عن شغلي في GIS أو الـ QA أو GeoPilot، أو إزاي تكلمني.'); setTimeout(() => input.focus(), 250); };
+  const open = () => { chat.hidden = false; requestAnimationFrame(() => chat.classList.add('open')); if (!log.children.length) add('bot', tr('أهلًا! أنا زياد. اسألني عن شغلي في GIS أو الـ QA أو GeoPilot، أو إزاي تكلمني.')); setTimeout(() => input.focus(), 250); };
   const close = () => { chat.classList.remove('open'); setTimeout(() => (chat.hidden = true), 250); };
   face.onclick = open; $('.g-ask', g).onclick = e => { e.stopPropagation(); open(); };
   $('.g-x', chat).onclick = close;
@@ -281,7 +286,7 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
       const r = await fetch('api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-10) }) });
       if (r.ok) ({ reply, say: sayText, sig } = await r.json());
     } catch {}
-    if (!reply) { reply = localReply(q); sig = null; }
+    if (!reply) { reply = tr(localReply(q)); sig = null; }
     wait.className = 'g-msg bot'; wait.textContent = reply; log.scrollTop = log.scrollHeight;
     history.push({ role: 'model', text: reply });
     // the answer is spoken in the same voice as the voice-over (api/say); if that voice isn't available, no sound at all

@@ -148,3 +148,6 @@ export const TRACKS = {
   },
 };
 export const TRACK_ORDER = ['gis', 'qa', 'web', 'data'];
+
+// English mode: swap every Arabic string in the data for its English version (i18n.js)
+if (window.LANG === 'en' && window.T_DEEP) [LOCS, PROJECTS, CERTS, TRACKS].forEach(window.T_DEEP);

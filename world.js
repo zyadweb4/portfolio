@@ -1,7 +1,7 @@
 // The 3D background shared by every page: a white "paper" topographic map of Egypt
 // with contour lines, survey points and a pin at each project site.
 import * as THREE from 'three';
-import { LOCS } from './data.js?v=8';
+import { LOCS } from './data.js?v=9';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
