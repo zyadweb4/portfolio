@@ -62,39 +62,35 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
   const paintMute = () => { muteBtn.textContent = muted ? '🔇' : '🔊'; g.classList.toggle('muted', muted); };
   paintMute();
 
-  /* ---------------- voice and text, kept in step ---------------- */
-  let unlocked = false, audio = null, actx = null, analyser = null, talking = 0, fakeTalk = false;
-  const said = new Set();
-  const voices = () => window.speechSynthesis?.getVoices?.() || [];
-  const arVoice = () => { const v = voices(); return v.find(x => /ar[-_]EG/i.test(x.lang)) || v.find(x => /^ar/i.test(x.lang)); };
-  // the line on screen: how it is revealed ('type' | 'wait' | 'audio' | 'browser') and how far it got
-  const line = { id: null, say: '', mode: 'idle', n: 0, t0: 0, bound: false, done: true };
-  let typing = 0, hideT = 0, autoTried = false;
+  /* ---------------- voice and text, kept in step ----------------
+     Only one voice ever speaks: the recorded voice-over (assets/voice/*.mp3) and, for chat replies and lines
+     without a recording, the same voice from Gemini (api/say, api/tts). Never the browser's built-in voice:
+     if the real voice can't play, the text is typed silently instead. */
+  let unlocked = false, audio = null, actx = null, analyser = null, talking = 0;
+  const said = new Set();       // lines heard (to the end or nearly): not repeated when you scroll back
+  // the line on screen: how it is revealed ('type' | 'wait' | 'audio') and how far it got
+  const line = { id: null, say: '', mode: 'idle', n: 0, t0: 0, done: true, chat: false };
+  let hideT = 0, autoTried = false, waitT = 0;
   const hideBubble = () => {
     if (bubble.matches(':hover') || !line.done) { hideT = setTimeout(hideBubble, 2500); return; }
     bubble.classList.remove('on');
   };
-  const stop = () => { try { audio?.pause(); } catch {} try { speechSynthesis.cancel(); } catch {} fakeTalk = false; };
+  // how much of the current line has been heard, 0..1
+  const heard = () => line.done ? 1 : line.mode === 'audio' && audio?.duration > 0 ? audio.currentTime / audio.duration : 0;
+  const stop = () => {
+    clearTimeout(waitT);
+    if (line.id && !line.chat && heard() > 0.6) said.add(line.id);
+    try { audio?.pause(); } catch {}
+  };
   const finish = () => {
-    line.done = true; line.mode = 'idle'; line.n = line.say.length; fakeTalk = false;
+    clearTimeout(waitT);
+    if (line.id && !line.chat) said.add(line.id);
+    line.done = true; line.mode = 'idle'; line.n = line.say.length;
     clearTimeout(hideT); hideT = setTimeout(hideBubble, Math.max(4500, line.say.length * 40));
   };
-  const typeOnly = () => { line.mode = 'type'; line.t0 = performance.now(); };
+  const typeOnly = () => { clearTimeout(waitT); line.mode = 'type'; line.t0 = performance.now() - text.textContent.length * 34; };
 
-  function speakBrowser() {
-    const v = arVoice(); if (!v || !window.speechSynthesis) return false;
-    const id = line.id, u = new SpeechSynthesisUtterance(line.say);
-    u.voice = v; u.lang = v.lang; u.rate = 1;
-    u.onstart = () => { if (line.id === id) { fakeTalk = true; line.mode = 'browser'; line.t0 = performance.now(); } };
-    u.onboundary = e => { if (line.id === id) { line.bound = true; line.n = Math.max(line.n, e.charIndex + (e.charLength || 1)); } };
-    // a refused voice ends at once without ever starting: treat that like an error
-    u.onend = () => { if (line.id !== id) return; if (fakeTalk) finish(); else u.onerror(); };
-    // voice refused or broke off: keep typing from where it stopped
-    u.onerror = () => { if (line.id === id && !line.done) { fakeTalk = false; line.mode = 'type'; line.t0 = performance.now() - text.textContent.length * 34; } };
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-    return true;
-  }
-  async function speakAudio(id) {
+  function ensureAudio() {
     audio = audio || new Audio();
     audio.crossOrigin = 'anonymous'; audio.preload = 'auto';
     if (!actx && window.AudioContext && navigator.userActivation?.hasBeenActive !== false) {
@@ -102,27 +98,45 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
       actx.createMediaElementSource(audio).connect(analyser); analyser.connect(actx.destination);
     }
     actx?.resume();
-    audio.onplaying = () => { if (line.id === id) line.mode = 'audio'; };
-    audio.onended = () => { if (line.id === id) finish(); };
-    audio.src = VOICES.has(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent(id);
-    // a voice that has not started within 7 s is dropped for the browser voice
-    await Promise.race([audio.play(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 7000))]);
   }
+  // play src as the line `key`; resolves once it is playing, rejects if blocked or broken
+  function playVoice(key, src, slowMs) {
+    ensureAudio();
+    audio.onplaying = () => { if (line.id === key) { clearTimeout(waitT); line.mode = 'audio'; } };
+    audio.onended = () => { if (line.id === key) finish(); };
+    audio.onerror = () => { if (line.id === key && !line.done) typeOnly(); };
+    audio.src = src;
+    // still loading after slowMs: show the words meanwhile, the voice is dropped for this line
+    clearTimeout(waitT);
+    waitT = setTimeout(() => { if (line.id === key && line.mode === 'wait') { try { audio.pause(); } catch {} typeOnly(); } }, slowMs);
+    return audio.play();
+  }
+  let seq = 0;
   async function say(id) {
     const L = LINES[id]; if (!L) return;
-    stop(); ++typing;
-    Object.assign(line, { id, say: L.say, mode: 'wait', n: 0, bound: false, done: false });
+    stop();
+    Object.assign(line, { id, say: L.say, mode: 'wait', n: 0, done: false, chat: false });
     text.textContent = ''; bubble.classList.add('on'); clearTimeout(hideT);
     if (muted) return typeOnly();
     // first line: try to speak straight away (browsers allow it for sites the visitor already trusts)
     if (!unlocked) { if (autoTried) return typeOnly(); autoTried = true; }
-    try { await speakAudio(id); if (!unlocked) { unlocked = true; g.classList.add('unlocked'); gate.remove(); } }
-    catch {
-      if (line.id !== id || line.mode === 'audio') return;
-      try { audio.pause(); } catch {}
+    const src = VOICES.has(id) ? 'assets/voice/' + id + '.mp3' : 'api/tts?id=' + encodeURIComponent(id);
+    try { await playVoice(id, src, VOICES.has(id) ? 6000 : 15000); if (!unlocked) { unlocked = true; g.classList.add('unlocked'); gate.remove(); } }
+    catch (e) {
+      if (line.id !== id || line.mode === 'audio' || e?.name === 'AbortError') return;   // AbortError: a newer line took over
       if (!unlocked) { typeOnly(); gate.classList.add('on'); return; }   // blocked: invite one tap
-      if (!speakBrowser()) typeOnly();
+      typeOnly();
     }
+  }
+  // a chat reply, in the same voice; the bubble shows it in step with the voice
+  async function sayReply(reply, sig) {
+    stop();
+    const key = 'chat' + (++seq);
+    Object.assign(line, { id: key, say: reply, mode: 'wait', n: 0, done: false, chat: true });
+    text.textContent = ''; bubble.classList.add('on'); clearTimeout(hideT);
+    if (muted || !sig) return typeOnly();
+    try { await playVoice(key, 'api/say?t=' + encodeURIComponent(reply) + '&s=' + encodeURIComponent(sig), 20000); }
+    catch (e) { if (line.id === key && line.mode !== 'audio' && e?.name !== 'AbortError') typeOnly(); }
   }
   // reveal exactly as much text as has been spoken
   function updateText() {
@@ -130,7 +144,6 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     if (line.done) n = line.say.length;
     else if (line.mode === 'type') n = reduced ? line.say.length : (performance.now() - line.t0) / 34;
     else if (line.mode === 'audio' && audio?.duration > 0) n = line.say.length * Math.min(1, audio.currentTime / Math.max(0.3, audio.duration - 0.35));
-    else if (line.mode === 'browser' && !line.bound) n = (performance.now() - line.t0) / 1000 * 11; // voice without word timings
     else if (line.mode === 'wait') n = 0;
     n = Math.min(line.say.length, Math.floor(n));
     if (line.mode === 'type' && n >= line.say.length && !line.done) finish();
@@ -151,8 +164,7 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     const L = LINES[id]; if (!L) return;
     word.textContent = wordOverride || L.word;
     g.classList.toggle('side-l', L.side === 'l'); g.classList.toggle('side-r', L.side !== 'l');
-    if (said.has(id)) return;
-    said.add(id);
+    if (said.has(id)) { if (!line.chat) { stop(); finish(); } return; }   // heard already: just go quiet
     say(id);
   }
 
@@ -201,19 +213,21 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     g.classList.toggle('docked', docked);
     document.body.classList.toggle('guide-flying', !!startRect && !hero);
 
-    // section lines: wait until the loader is gone and the visitor rests on a section
+    // section lines: wait until the loader is gone and the visitor rests on a section for a moment,
+    // then talk about THAT section straight away, cutting off whatever was being said about the last one.
+    // While the chat is open (or a chat reply is being spoken) scrolling doesn't interrupt.
     const want = (hero || docked) && performance.now() > readyAt ? sectionNow() : null;
     if (want !== current) { current = want; settle = performance.now(); }
-    else if (current && current !== lastShown && performance.now() - settle > 650 && (line.done || said.has(current))) { lastShown = current; show(current); }
+    else if (current && current !== lastShown && performance.now() - settle > 500 && chat.hidden && !(line.chat && !line.done)) { lastShown = current; show(current); }
     updateText();
     if (current === 'projects') {
       const live = document.querySelector('.card.live .cat'); if (live) word.textContent = live.textContent.trim();
     }
 
-    // mouth: real loudness from the audio, or a gentle fake while the browser voice speaks
+    // mouth: real loudness from the voice (or a gentle fake if the analyser isn't available)
     let lvl = 0;
     if (analyser && audio && !audio.paused) { const a = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(a); lvl = a.slice(2, 40).reduce((s, v) => s + v, 0) / (38 * 255); }
-    else if (fakeTalk || (audio && !audio.paused && line.mode === 'audio')) lvl = 0.25 + 0.25 * Math.abs(Math.sin(performance.now() / 90));
+    else if (audio && !audio.paused && line.mode === 'audio') lvl = 0.25 + 0.25 * Math.abs(Math.sin(performance.now() / 90));
     talking = lerp(talking, lvl, 0.35);
     g.style.setProperty('--talk', talking.toFixed(3)); document.documentElement.style.setProperty('--talk', talking.toFixed(3));
     g.classList.toggle('talking', talking > 0.04);
@@ -238,14 +252,15 @@ export async function initGuide({ start, sections, page = 'home' } = {}) {
     const q = input.value.trim(); if (!q) return;
     input.value = ''; add('me', q); history.push({ role: 'user', text: q });
     const wait = add('bot typing', '…');
-    let reply;
+    let reply, sayText, sig;
     try {
       const r = await fetch('api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-10) }) });
-      reply = r.ok ? (await r.json()).reply : null;
+      if (r.ok) ({ reply, say: sayText, sig } = await r.json());
     } catch {}
-    reply = reply || localReply(q);
+    if (!reply) { reply = localReply(q); sig = null; }
     wait.className = 'g-msg bot'; wait.textContent = reply; log.scrollTop = log.scrollHeight;
     history.push({ role: 'model', text: reply });
-    if (!muted && unlocked && line.done) { const v = arVoice(); if (v && /[\u0600-\u06FF]/.test(reply)) { const u = new SpeechSynthesisUtterance(reply); u.voice = v; u.lang = v.lang; u.onstart = () => (fakeTalk = true); u.onend = u.onerror = () => (fakeTalk = false); speechSynthesis.cancel(); speechSynthesis.speak(u); } }
+    // the answer is spoken in the same voice as the voice-over (api/say); if that voice isn't available, no sound at all
+    if (!muted) { unlocked = true; g.classList.add('unlocked'); gate.remove(); sayReply(sig ? sayText || reply : reply, sig); }
   };
 }

@@ -1,6 +1,7 @@
 // POST /api/chat  { messages: [{role:'user'|'model', text}] }  ->  { reply }
 // The Gemini key lives only in the Vercel environment (GEMINI_API_KEY); it never reaches the browser.
 const PROFILE = require('./_profile.js');
+const { sign } = require('./_voice.js');
 
 const SYSTEM = `You are the voice of Zyad Mohamed Abdelfattah's portfolio, speaking AS Zyad in the first person ("I", "أنا").
 Visitors are recruiters, clients and colleagues. Be warm, confident and a little playful, never pushy.
@@ -82,7 +83,7 @@ module.exports = async (req, res) => {
   for (const m of models) {
     try {
       const reply = await ask(m, key, contents);
-      if (reply) return res.status(200).json({ reply, model: m, tried });
+      if (reply) { const say = reply.slice(0, 700); return res.status(200).json({ reply, say, sig: sign(say, key), model: m, tried }); }
     } catch (e) {
       if (e.status === 401 || e.status === 403) return res.status(502).json({ error: 'upstream ' + e.status });
       tried.push(m + ':' + (e.status || 'net'));

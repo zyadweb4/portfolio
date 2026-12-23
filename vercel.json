@@ -1,13 +1,49 @@
 {
   "cleanUrls": false,
   "redirects": [
-    { "source": "/tracks/gis-surveying.html", "destination": "/gis.html", "permanent": true },
-    { "source": "/tracks/qa-testing.html", "destination": "/qa.html", "permanent": true },
-    { "source": "/tracks/web-development.html", "destination": "/web.html", "permanent": true },
-    { "source": "/tracks/data-entry-seo.html", "destination": "/data.html", "permanent": true },
-    { "source": "/tracks/:path*", "destination": "/", "permanent": false }
+    {
+      "source": "/tracks/gis-surveying.html",
+      "destination": "/gis.html",
+      "permanent": true
+    },
+    {
+      "source": "/tracks/qa-testing.html",
+      "destination": "/qa.html",
+      "permanent": true
+    },
+    {
+      "source": "/tracks/web-development.html",
+      "destination": "/web.html",
+      "permanent": true
+    },
+    {
+      "source": "/tracks/data-entry-seo.html",
+      "destination": "/data.html",
+      "permanent": true
+    },
+    {
+      "source": "/tracks/:path*",
+      "destination": "/",
+      "permanent": false
+    }
   ],
   "headers": [
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
-  ]
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/say.js": {
+      "maxDuration": 30
+    },
+    "api/tts.js": {
+      "maxDuration": 30
+    }
+  }
 }
