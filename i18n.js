@@ -87,8 +87,9 @@ addEventListener('DOMContentLoaded', () => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'lang-btn'; b.setAttribute('data-no-i18n', '');
   const en = window.LANG === 'en';
-  b.textContent = en ? 'ع' : 'EN';
-  b.title = en ? 'اعرض الموقع بالعربي' : 'View in English';
+  // globe icon + the other language: switches the text AND the guide's voice
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 2.6 15.2 0 18M12 3c-2.6 2.8-2.6 15.2 0 18"/></svg><span>' + (en ? 'ع' : 'EN') + '</span>';
+  b.title = en ? 'اعرض الموقع واسمع المرشد بالعربي' : 'View the site and hear the guide in English';
   b.setAttribute('aria-label', b.title);
   b.onclick = () => {
     const next = en ? 'ar' : 'en';

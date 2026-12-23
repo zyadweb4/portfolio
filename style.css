@@ -553,5 +553,6 @@ html.g-hold{overflow:hidden}
 .g-chat[hidden]{display:none!important}
 
 /* ---------- language switch ---------- */
-.lang-btn{width:38px;height:38px;margin-inline-start:6px;border-radius:10px;border:1px solid var(--line2);background:#fff;color:var(--ink);font:600 13px "Readex Pro","IBM Plex Sans Arabic",sans-serif;cursor:pointer;display:grid;place-items:center}
+.lang-btn{height:38px;padding:0 10px;gap:6px;margin-inline-start:6px;border-radius:10px;border:1px solid var(--line2);background:#fff;color:var(--ink);font:600 13px "Readex Pro","IBM Plex Sans Arabic",sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .lang-btn:hover{border-color:var(--o);color:var(--o)}
+@media (max-width:420px){.lang-btn{padding:0 8px}.lang-btn svg{display:none}}

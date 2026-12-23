@@ -1,6 +1,6 @@
 // The talking guide: the hero portrait flies into a corner as you scroll, changes side per section,
 // shows the section word on its shoulder, and speaks a line for every section. Click it to chat.
-import { VOICES } from './voices.js?v=10';
+import { VOICES } from './voices.js?v=11';
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;

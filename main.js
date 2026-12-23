@@ -352,7 +352,7 @@ setInterval(() => {
 }, 150);
 
 initNav(); initCounters(); initTilt(); initCursor();
-import('./guide.js?v=18').then(m => m.initGuide({ page: 'home', start: '#pWrap', sections: ['home','geopilot','projects','about','tracks','experience','skills','certificates','contact'].map(id => [id, '#' + id]) }));
+import('./guide.js?v=19').then(m => m.initGuide({ page: 'home', start: '#pWrap', sections: ['home','geopilot','projects','about','tracks','experience','skills','certificates','contact'].map(id => [id, '#' + id]) }));
 initReveal('.sec-head, .gp-grid, .gp-stats, .about-grid, .track-card, .tl-item, .skills-wrap, .contact-card, .ring3d, .cert-card');
 const img = $('#portrait');
 hideLoader(img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; }));
